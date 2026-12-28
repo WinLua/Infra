@@ -4,7 +4,7 @@ An existing Ubuntu host only needs the SSH workflow in the [quick start](../READ
 
 ## Offline review
 
-Use OpenTofu 1.13.14 (tested) with the pinned DigitalOcean 2.115.0 provider. From the Infra root run `lua infra.lua validate`. Initializing a fresh checkout downloads the provider using the committed lockfiles. Test plans mock the cloud provider. No live credentials, resource creation or project checkouts are required. Run validation in a fresh checkout separate from production state.
+Use OpenTofu 1.13.14 (tested) with the pinned DigitalOcean 2.115.0 provider. From the Infra root run `lua infra.lua validate` with OpenTofu on PATH. On Apple Silicon, `./infra validate` and `./infra cloud-plan` can fetch and verify a checkout-local OpenTofu 1.13.14 if it is missing. Initializing a fresh checkout downloads the provider using the committed lockfiles. Test plans mock the cloud provider. No live credentials, resource creation or project checkouts are required. Run validation in a fresh checkout separate from production state.
 
 | Stack | Owns | Required inputs |
 | --- | --- | --- |

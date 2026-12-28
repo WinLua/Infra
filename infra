@@ -32,4 +32,19 @@ if [ ! -f "$cache/lua.sha256" ]; then
     )
 fi
 (cd "$cache" && shasum -a 256 -c lua.sha256 >/dev/null)
+case "${1-}" in
+    validate|cloud-plan)
+        if ! command -v tofu >/dev/null; then
+            dir="$cache/opentofu-1.13.14"
+            mkdir -p "$dir"
+            if [ ! -x "$dir/tofu" ]; then
+                fetch https://github.com/opentofu/opentofu/releases/download/v1.13.14/tofu_1.13.14_darwin_arm64.zip \
+                    "$dir/tofu.zip" 26756ddc4f18946ec25ded7173d7c56eb338312dee5797f3f23390d559178cd3
+                unzip -oq "$dir/tofu.zip" tofu -d "$dir"
+            fi
+            echo "7e31b5b675422be7638f01973294c3234bc90ce37464ab32900376dd826c6c75  $dir/tofu" | shasum -a 256 -c - >/dev/null
+            export PATH="$dir:$PATH"
+        fi
+        ;;
+esac
 exec "$cache/lua" -E infra.lua "$@"

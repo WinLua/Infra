@@ -16,8 +16,8 @@ The controller uses the system OpenSSH client, so SSH keys and host definitions 
 | Identifier | Controller | Managed host |
 | --- | --- | --- |
 | macos-arm64 | Tested on Apple Silicon | Outside initial scope |
-| linux-x64 | Planned | Ubuntu 24.04, XMake source build |
-| linux-arm64 | Planned | Ubuntu 24.04, XMake source build tested under ARM virtualization |
+| linux-x64 | Offline checks passed, SSH deployment pending | Ubuntu 24.04, source bootstrap passed under x64 emulation |
+| linux-arm64 | Offline checks passed, SSH deployment pending | Ubuntu 24.04, XMake source build tested under ARM virtualization |
 | windows-x64 | Planned, native OpenSSH | Outside initial scope |
 | windows-arm64 | Planned, native OpenSSH | Outside initial scope |
 
