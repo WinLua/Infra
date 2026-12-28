@@ -4,6 +4,19 @@ Deploy from a Lua controller to Ubuntu over OpenSSH. Start with an existing host
 
 [Architecture and coverage](docs/architecture.md) · [Test results](docs/verification.md) · [Cloud configuration](docs/cloud.md) · [Build](https://github.com/WinLua/Build) · [Packages](https://github.com/WinLua/Packages)
 
+## Try v0.1.0
+
+With XMake and a native compiler installed, run these commands in a project containing [inventory.lua and infrastructure.lua](examples/torch-n).
+
+```sh
+xrepo add-repo winlua https://github.com/WinLua/Packages.git
+xrepo install -y winlua.infra
+xrepo env -b "winlua.infra 0.1.0" infra inventory
+xrepo env -b "winlua.infra 0.1.0" infra plan @cpu
+```
+
+The controller reads the current directory. See the [configuration guide](docs/config.md) for host groups and optional DigitalOcean stacks. Existing hosts need only SSH access and the target prerequisites below. No DigitalOcean CLI is required.
+
 ## Mac to Ubuntu
 
 On Apple Silicon with Xcode command line tools and OpenSSH, use the checkout-local launcher. It verifies the XMake bundle and WinLua recipe, builds Lua 5.5.1 through Xrepo in the ignored .controller directory and reuses it on subsequent runs. There is no system installation. Replace `lab` with a trusted SSH alias as described below.
@@ -25,7 +38,7 @@ xrepo install -y winlua.core
 xrepo env -b "winlua.core 5.5.1" shell
 ```
 
-Run from the checkout root. Configure an OpenSSH alias (here `lab`) for a non-root Ubuntu 24.04 account. Verify its host key independently and put it in known_hosts before use. For a separate config, set `WINLUA_SSH_CONFIG` to its path. Authentication must work without a password prompt. Use simple ASCII aliases and paths. No cloud token is needed for an existing host.
+For the relative paths in this example, run from the checkout root. Configure an OpenSSH alias (here `lab`) for a non-root Ubuntu 24.04 account. Verify its host key independently and put it in known_hosts before use. For a separate config, set `WINLUA_SSH_CONFIG` to its path. Authentication must work without a password prompt. Use simple ASCII aliases and paths. No cloud token is needed for an existing host.
 
 ```sh
 lua infra.lua doctor

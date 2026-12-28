@@ -1,69 +1,140 @@
--- Run from the Infra root. Accept a host alias, never a shell fragment.
-local usage = [[lua infra.lua doctor
-lua infra.lua validate
-lua infra.lua cloud-plan foundation|server
-lua infra.lua plan|status|bootstrap|bootstrap-apt HOST
-lua infra.lua run HOST script.lua
-Use an OpenSSH alias with a verified host key. Optionally set WINLUA_SSH_CONFIG.]]
-local function fail(msg)
-    io.stderr:write(msg, "\n")
-    os.exit(2)
-end
-local action, host = arg[1], arg[2]
-if not action or action == "--help" then print(usage) return end
+-- Resolve bundled modules independently of the caller's project directory.
+local root = arg[0]:match("^(.*[/\\])") or "./"
+package.path = root .. "?.lua"
+local data = require("lib.data")
+local inv = require("lib.inventory")
+local config = require("lib.config")
+local usage = [[WinLua Infra v0.1.0
+infra doctor | inventory [HOST|@GROUP] | plan [HOST|@GROUP]
+infra status|bootstrap|bootstrap-apt HOST|@GROUP
+infra run HOST|@GROUP script.lua
+infra prepare | validate | render foundation|server | cloud-plan foundation|server
+Run from a project directory. Use verified OpenSSH aliases or inventory.lua.]]
 local function execute(command)
     local ok, why, code = os.execute(command)
     if not ok then os.exit(why == "exit" and code or 1) end
 end
-if action == "validate" or action == "cloud-plan" then
-    local plan = action == "cloud-plan"
-    if plan and (#arg ~= 2 or (host ~= "foundation" and host ~= "server")) then fail(usage) end
-    if not plan and #arg ~= 1 then fail(usage) end
-    for _, name in ipairs(plan and {host} or {"foundation", "server"}) do
-        local tofu = "tofu -chdir=stacks/" .. name .. " "
-        if plan then
-            -- Use only an operator-initialized backend. No automatic apply.
-            execute(tofu .. "plan -input=false")
-        else
-            execute(tofu .. "init -input=false -backend=false -lockfile=readonly")
-            execute(tofu .. "validate")
-            execute(tofu .. "test")
+local function exists(path)
+    local file, err, code = io.open(path,"rb")
+    if file then file:close(); return true end
+    if code ~= 2 then error(err,0) end
+    return false
+end
+local function quote(file)
+    assert(file:match("^[%w/._: \\-]+$"), "Unsupported path: " .. file)
+    return '"' .. file .. '"'
+end
+local stacks = {"foundation","server"}
+local function prepare()
+    -- Give every consumer its own editable stack roots and independent state.
+    local files = {"main.tf","versions.tf",".terraform.lock.hcl"}
+    local extra = {foundation={"network.tftest.hcl"},server={"host.tftest.hcl","cloud-init.yaml.tftpl"}}
+    assert(not exists("stacks"), "stacks already exists, refusing to overwrite")
+    execute("mkdir stacks")
+    for _,name in ipairs(stacks) do
+        local dir = "stacks/" .. name
+        execute("mkdir " .. dir)
+        for _,list in ipairs({files,extra[name]}) do
+            for _,file in ipairs(list) do
+                local path = dir .. "/" .. file
+                local input = assert(io.open(root .. path,"rb"))
+                local out = assert(io.open(path,"wb"))
+                assert(out:write(input:read("a")))
+                input:close()
+                assert(out:close())
+            end
         end
     end
-    return
+    print("Prepared local stacks. Configure separate state backends before live plans.")
 end
-if action == "doctor" and #arg == 1 then
-    print(_VERSION)
-    assert(_VERSION == "Lua 5.5", "Use Lua 5.5")
-    assert(os.execute("ssh -V"), "OpenSSH required")
-    assert(io.open("bootstrap/ubuntu.sh", "rb")):close()
-    print("Controller ready. Target reachability not checked.")
-    return
+local function variables(name)
+    local cfg = config.load("infrastructure.lua")
+    return config.variables(cfg, name, name == "server" and data.load("network.lua") or nil)
 end
-local valid = {plan=true,status=true,bootstrap=true,["bootstrap-apt"]=true,run=true}
-if not valid[action] or not host or not host:match("^[%w][%w._-]*$") or
-    #arg ~= (action == "run" and 3 or 2) then fail(usage) end
-if action == "plan" then
-    print("Host: " .. host .. " (offline plan, no connection)")
-    print("Ubuntu 24.04 x64/arm64; XMake 3.1.3 + Xrepo winlua.core 5.5.1")
-    print("User prefix: ~/.local/share/winlua/current. Only bootstrap-apt requests sudo.")
-    return
+local function tofu(action,name)
+    if action == "validate" then
+        assert(#arg == 1,usage)
+        if exists("infrastructure.lua") then config.load("infrastructure.lua") end
+        if exists("inventory.lua") then inv.load("inventory.lua") end
+        for _,stack in ipairs(stacks) do
+            local dir = "stacks/" .. stack
+            assert(exists(dir .. "/main.tf"), "Missing project stacks. Run infra prepare first.")
+            local cmd = "tofu -chdir=" .. dir .. " "
+            execute(cmd .. "init -input=false -backend=false -lockfile=readonly")
+            execute(cmd .. "validate")
+            execute(cmd .. "test")
+        end
+        return
+    end
+    assert(#arg == 2 and (name == "foundation" or name == "server"), usage)
+    if action == "render" then print(data.json(variables(name))); return end
+    local cmd = "tofu -chdir=stacks/" .. name .. " plan -input=false"
+    if exists("infrastructure.lua") then
+        assert(package.config:sub(1,1) == "/", "Use render with OpenTofu on Windows")
+        for key,v in pairs(variables(name)) do
+            local val = type(v) == "table" and data.json(v) or v
+            assert(not val:find("'",1,true), "Unsupported variable value")
+            cmd = cmd .. " -var '" .. key .. "=" .. val .. "'"
+        end
+    end
+    execute(cmd)
 end
-local ssh = "ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15"
-local config = os.getenv("WINLUA_SSH_CONFIG")
-if config then
-    if not config:match("^[%w/._: \\-]+$") then fail("Unsupported SSH config path") end
-    ssh = ssh .. ' -F "' .. config .. '"'
+local function select_hosts(action, selector)
+    if exists("inventory.lua") then return inv.select(inv.load("inventory.lua"),selector) end
+    assert(action ~= "inventory" and selector and selector:match("^[%w][%w._-]*$"),
+        "Expected inventory.lua or an OpenSSH alias")
+    return {{name=selector,ssh=selector,groups={}}}
 end
-local file, command = "bootstrap/ubuntu.sh", "sh -s -- " .. action
-if action == "run" then
-    file = arg[3]
-    if not file:match("^[%w/._: \\-]+%.lua$") then fail("Expected a local Lua file") end
-    command = "exec .local/share/winlua/current/lua -E -"
+local function remote(action,h)
+    local ssh = "ssh -T -o BatchMode=yes -o StrictHostKeyChecking=yes -o ConnectTimeout=15"
+    local path = os.getenv("WINLUA_SSH_CONFIG")
+    if path then ssh = ssh .. " -F " .. quote(path) end
+    if h.port then ssh = ssh .. " -p " .. h.port end
+    ssh = ssh .. " " .. (h.ssh or (h.user .. "@" .. h.address))
+    local expected = h.platform and (" " .. h.platform) or ""
+    local function bootstrap(op)
+        execute(ssh .. " sh -s -- " .. op .. expected .. " < " .. quote(root .. "bootstrap/ubuntu.sh"))
+    end
+    if action == "run" then
+        local file = quote(arg[3])
+        assert(arg[3]:match("%.lua$") and exists(arg[3]), "Expected a local Lua file")
+        bootstrap("status")
+        execute(ssh .. " exec .local/share/winlua/current/lua -E - < " .. file)
+    else
+        bootstrap(action)
+    end
 end
-local stream = assert(io.open(file, "rb"))
-stream:close()
-if action == "run" then
-    execute(ssh .. " " .. host .. " sh -s -- status < bootstrap/ubuntu.sh")
+local function main()
+    local action, selector = arg[1], arg[2]
+    if not action or action == "--help" then print(usage); return end
+    if action == "--version" then print("WinLua Infra v0.1.0"); return end
+    if action == "prepare" and #arg == 1 then return prepare() end
+    if action == "validate" or action == "render" or action == "cloud-plan" then
+        return tofu(action,selector)
+    end
+    if action == "doctor" and #arg == 1 then
+        assert(_VERSION == "Lua 5.5", "Use Lua 5.5")
+        assert(exists(root .. "bootstrap/ubuntu.sh"))
+        execute("ssh -V")
+        print("Lua 5.5 controller ready. Target reachability not checked.")
+        return
+    end
+    local list = action == "inventory" or action == "plan"
+    local valid = {status=true,bootstrap=true,["bootstrap-apt"]=true,run=true}
+    assert((list and #arg <= 2) or (valid[action] and #arg == (action == "run" and 3 or 2)),usage)
+    if action == "plan" and exists("infrastructure.lua") then
+        local cfg = config.load("infrastructure.lua")
+        print("Offline desired server:",cfg.server.name,cfg.region,cfg.server.image,cfg.server.size)
+        print("Additional packages:",table.concat(cfg.server.packages,", "))
+        if not selector and not exists("inventory.lua") then return end
+    end
+    local hosts = select_hosts(action,selector)
+    for _,h in ipairs(hosts) do
+        print(h.name, h.ssh or (h.user .. "@" .. h.address .. ":" .. (h.port or 22)),
+            h.platform or "auto",table.concat(h.groups,","))
+        if not list then remote(action,h) end
+    end
+    if action == "plan" then print("Offline plan: Ubuntu 24.04, XMake 3.1.3, Lua 5.5.1. No SSH or cloud changes.") end
 end
-execute(ssh .. " " .. host .. " " .. command .. ' < "' .. file .. '"')
+local ok, err = pcall(main)
+if not ok then io.stderr:write("infra: ",tostring(err),"\n"); os.exit(2) end

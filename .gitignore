@@ -19,3 +19,6 @@ build/
 *.local.json
 *.local.hcl
 /.controller/
+/inventory.lua
+/network.lua
+/infrastructure.lua

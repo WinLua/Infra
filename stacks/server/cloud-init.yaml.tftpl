@@ -9,5 +9,5 @@ ${yamlencode({
     ssh_authorized_keys = [public_key]
   }]
   package_update = true
-  packages       = ["ca-certificates", "curl", "git", "build-essential", "libreadline-dev", "unzip"]
+  packages       = distinct(concat(["ca-certificates", "curl", "git", "build-essential", "libreadline-dev", "unzip"], additional_packages))
 })}

@@ -10,6 +10,14 @@ variable "network" {
     error_message = "Use the network output from the applied foundation."
   }
 }
+variable "additional_packages" {
+  type    = list(string)
+  default = []
+  validation {
+    condition     = alltrue([for pkg in var.additional_packages : can(regex("^[a-z0-9][a-z0-9+.-]*$", pkg))])
+    error_message = "Use simple Ubuntu package names."
+  }
+}
 variable "name" { type = string }
 variable "image" { type = string }
 variable "size" { type = string }
@@ -32,7 +40,8 @@ resource "digitalocean_droplet" "server" {
   tags     = [var.network.tag]
   ssh_keys = [data.digitalocean_ssh_key.operator.id]
   user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
-    public_key = data.digitalocean_ssh_key.operator.public_key
+    public_key          = data.digitalocean_ssh_key.operator.public_key
+    additional_packages = var.additional_packages
   })
   lifecycle {
     prevent_destroy = true

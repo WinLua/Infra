@@ -21,3 +21,17 @@ The live cloud plan, cloud resource creation, provider capacity and costs have n
 The three repositories were cloned from public HTTPS URLs with Git interaction disabled and without local Git credentials. A new Mac controller cache ran the remote Build example and validated both OpenTofu roots against the locked provider. In both Ubuntu guests, the public Infra checkout also passed the controller mock tests and the XMake offline plan. This does not exercise outbound SSH from Linux.
 
 The first x64 attempt failed before installing Lua because XMake's prebuilt Linux bundle required GLIBC_2.43. Ubuntu 24.04 provided 2.39. Both Linux targets now use the same verified source release, with no replacement of the system C library.
+
+## v0.1.0 controller
+
+On Apple Silicon, run the following in the checkout with Lua 5.5.1 on PATH.
+
+```sh
+lua tests/config.lua
+lua tests/inventory.lua
+sh tests/controller.sh
+sh tests/project.sh
+./infra validate
+```
+
+The Torch-N example was exercised with a test SSH alias and linux-arm64 in a disposable Ubuntu 24.04 guest. Bootstrap with apt, verified reuse, group status and the CPU preflight passed. Declaring the same guest as linux-x64 failed as expected. The cloud tests used a mock provider. The preflight checks the host tools only.

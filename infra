@@ -1,10 +1,10 @@
 #!/bin/sh
 # Checkout-local launcher for an Apple Silicon controller without Lua or XMake.
 set -eu
-cd "$(dirname "$0")"
+root=$(cd "$(dirname "$0")" && pwd)
 [ "$(uname -sm)" = "Darwin arm64" ] || { echo "Use lua infra.lua on this host" >&2; exit 2; }
 revision=f4fba6f49104d31a4a7bc1a323d421fa62e4b622
-cache="$PWD/.controller/$revision"
+cache="$root/.controller/$revision"
 mkdir -p "$cache"
 fetch() {
     if [ ! -f "$2" ]; then
@@ -22,7 +22,7 @@ fetch "https://raw.githubusercontent.com/WinLua/Packages/$revision/packages/w/wi
 export XMAKE_GLOBALDIR="$cache/global" XMAKE_CONFIGDIR="$cache/config" XMAKE_STATS=false
 export XMAKE_PKG_INSTALLDIR="$cache/packages" XMAKE_PKG_CACHEDIR="$cache/cache"
 if [ ! -f "$cache/lua.sha256" ]; then
-    (cd "$cache" && ./xmake lua private.xrepo install -y --includes="$cache/recipe.lua" winlua.core)
+    (cd "$cache" && ./xmake lua private.xrepo install -y --includes="$cache/recipe.lua" winlua.core) >&2
     (
         cd "$cache"
         set -- packages/w/winlua.core/5.5.1/*/bin/lua
@@ -47,4 +47,4 @@ case "${1-}" in
         fi
         ;;
 esac
-exec "$cache/lua" -E infra.lua "$@"
+exec "$cache/lua" -E "$root/infra.lua" "$@"

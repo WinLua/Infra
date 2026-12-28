@@ -12,6 +12,7 @@ case "$(uname -m)" in
   *) die "Unsupported Linux architecture" ;;
 esac
 action=$1
+[ "$#" = 1 ] || [ "$2" = "linux-$arch" ] || die "Inventory expected $2, detected linux-$arch"
 revision=f4fba6f49104d31a4a7bc1a323d421fa62e4b622
 base="$HOME/.local/share/winlua"
 release="$base/linux-$arch-3.1.3-$revision"

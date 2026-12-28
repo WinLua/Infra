@@ -1,0 +1,5 @@
+/stacks/
+/network.lua
+*.tfstate*
+*.tfvars*
+.env*
