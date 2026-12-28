@@ -1,0 +1,21 @@
+.DS_Store
+.terraform/
+*.tfstate*
+*.tfplan
+*.tfvars
+*.tfvars.json
+*.auto.tfvars*
+*.tfbackend
+*.pem
+*.key
+.env*
+crash*.log
+*.log
+.xmake/
+build/
+# Local project-specific handoff and operator secrets
+*-cloud-build-infrastructure-handoff.md
+*.local.tf
+*.local.json
+*.local.hcl
+/.controller/

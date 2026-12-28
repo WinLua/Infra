@@ -1,0 +1,6 @@
+assert(_VERSION == "Lua 5.5")
+local uname = assert(io.popen("uname -sm"))
+local platform = assert(uname:read("l"))
+assert(uname:close())
+assert(platform == "Linux aarch64" or platform == "Linux x86_64", platform)
+print("Remote Lua OK", platform, _VERSION)

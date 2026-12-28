@@ -1,0 +1,35 @@
+#!/bin/sh
+# Checkout-local launcher for an Apple Silicon controller without Lua or XMake.
+set -eu
+cd "$(dirname "$0")"
+[ "$(uname -sm)" = "Darwin arm64" ] || { echo "Use lua infra.lua on this host" >&2; exit 2; }
+revision=f4fba6f49104d31a4a7bc1a323d421fa62e4b622
+cache="$PWD/.controller/$revision"
+mkdir -p "$cache"
+fetch() {
+    if [ ! -f "$2" ]; then
+        curl --proto '=https' --proto-redir '=https' -fsSL --retry 3 "$1" -o "$2.part"
+        echo "$3  $2.part" | shasum -a 256 -c - >/dev/null
+        mv "$2.part" "$2"
+    fi
+    echo "$3  $2" | shasum -a 256 -c - >/dev/null
+}
+fetch https://github.com/xmake-io/xmake/releases/download/v3.1.3/xmake-bundle-v3.1.3.macos.arm64 \
+    "$cache/xmake" 6d32c0c94b2c4dcc3a6bad691f7cad84de4d3868a42682c70ad307b5ed34e3b8
+chmod +x "$cache/xmake"
+fetch "https://raw.githubusercontent.com/WinLua/Packages/$revision/packages/w/winlua.core/xmake.lua" \
+    "$cache/recipe.lua" c6f6a4249bc8ebe2e8b314bbf8dec633a591623d62715404f3f335556a60085a
+export XMAKE_GLOBALDIR="$cache/global" XMAKE_CONFIGDIR="$cache/config" XMAKE_STATS=false
+export XMAKE_PKG_INSTALLDIR="$cache/packages" XMAKE_PKG_CACHEDIR="$cache/cache"
+if [ ! -f "$cache/lua.sha256" ]; then
+    (cd "$cache" && ./xmake lua private.xrepo install -y --includes="$cache/recipe.lua" winlua.core)
+    (
+        cd "$cache"
+        set -- packages/w/winlua.core/5.5.1/*/bin/lua
+        [ "$#" = 1 ] && [ -x "$1" ] || exit 1
+        ln -sfn "$1" lua
+        shasum -a 256 lua > lua.sha256
+    )
+fi
+(cd "$cache" && shasum -a 256 -c lua.sha256 >/dev/null)
+exec "$cache/lua" -E infra.lua "$@"
