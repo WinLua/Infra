@@ -22,3 +22,5 @@ build/
 /inventory.lua
 /network.lua
 /infrastructure.lua
+
+/.winlua-infra/

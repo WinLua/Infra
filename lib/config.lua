@@ -47,7 +47,7 @@ end
 
 function M.load(path)
     local cfg = object(data.load(path), {
-        name=true, provider=true, region=true, vpc_cidr=true, operator_ipv4=true, server=true
+        name=true, provider=true, region=true, vpc_cidr=true, operator_ipv4=true, server=true, project_name=true
     }, "configuration")
     assert(cfg.provider == nil or cfg.provider == "digitalocean", "provider must be digitalocean")
     local name = string_field(cfg.name, "name", "^[a-z][a-z0-9-]*$", 36)
@@ -69,6 +69,7 @@ function M.load(path)
         region = region,
         vpc_cidr = cfg.vpc_cidr,
         operator_ipv4 = cfg.operator_ipv4,
+        project_name = cfg.project_name and string_field(cfg.project_name, "project_name", "^[%w][%w ._-]*$", 100),
         server = {
             name = string_field(server.name, "server.name", "^[a-z][a-z0-9-]*$", 63),
             image = string_field(server.image, "server.image", "^[a-z0-9][a-z0-9.-]*$", 128),
@@ -82,7 +83,7 @@ end
 
 function M.variables(cfg, stack, network)
     if stack == "foundation" then
-        return {name=cfg.name, region=cfg.region, vpc_cidr=cfg.vpc_cidr, operator_ipv4=cfg.operator_ipv4}
+        return {name=cfg.name, region=cfg.region, vpc_cidr=cfg.vpc_cidr, operator_ipv4=cfg.operator_ipv4, project_name=cfg.project_name}
     end
     assert(stack == "server", "unknown stack " .. tostring(stack))
     object(network, {region=true, vpc_uuid=true, tag=true, firewall_id=true}, "network")
@@ -92,6 +93,7 @@ function M.variables(cfg, stack, network)
     assert(network.region == cfg.region, "network region differs from configuration")
     return {
         network = {region=network.region, vpc_uuid=network.vpc_uuid, tag=network.tag, firewall_id=network.firewall_id},
+        project_name=cfg.project_name,
         name=cfg.server.name, image=cfg.server.image, size=cfg.server.size,
         ssh_key_name=cfg.server.ssh_key_name, additional_packages=packages(cfg.server.packages)
     }

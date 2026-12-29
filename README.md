@@ -64,7 +64,26 @@ xrepo --version
 - `status` verifies the selected release, executable checksums and Lua smoke test. A repeated bootstrap checks and reuses the selected release.
 - `run` checks status, then streams one trusted Lua file into the remote interpreter. The script runs as the SSH account with its home directory as the initial working directory. Local modules and secrets are not copied. The command propagates the remote exit status. SSH transport errors usually return 255.
 - `sh tests/controller.sh` uses mock SSH locally. `sh tests/accept.sh lab` exercises the remote bootstrap, reuse and error propagation. The latter installs a runtime in the target account.
-- `./infra validate` on Apple Silicon (or `lua infra.lua validate` with OpenTofu on PATH) runs OpenTofu validation and mock tests. See [cloud configuration](docs/cloud.md) for prerequisites and the separate live plan command. No CLI action applies or destroys infrastructure.
+- `./infra validate` on Apple Silicon (or `lua infra.lua validate` with OpenTofu on PATH) runs OpenTofu validation and mock tests. See [cloud configuration](docs/cloud.md) for prerequisites and the separate live plan command.
+- `sh tests/workflow.sh` exercises saved plans, enrollment, dispatch, fetch, and DigitalOcean inventory with mocked boundaries.
+
+## Provision and run a smoke job
+
+Configure a disposable Ubuntu server in a project prepared with `infra prepare`. Supply the network inputs and an existing DigitalOcean SSH public key as described in the [cloud guide](docs/cloud.md). The controller needs OpenTofu, OpenSSH, and OpenSSL on a POSIX host.
+
+```sh
+infra cloud-plan server --state smoke --out smoke.tfplan
+infra cloud-apply server --state smoke --plan smoke.tfplan
+infra enroll smoke --state smoke --identity ~/.ssh/id_ed25519
+infra bootstrap smoke
+infra status smoke
+infra run smoke --job winlua-smoke --id acceptance-01
+infra fetch smoke --job acceptance-01 --out ./results
+```
+
+Review the plan before apply. The job installs WinLua in fresh Xrepo directories, builds and loads its native example through Xmake and LuaRocks, and trains and reloads a small CPU model using WinLua's Lua runtime. Fetch writes `model.lua`, `metrics.json`, `predictions.csv`, and their verified checksums to a new directory.
+
+`infra inventory` lists configured SSH targets. For account inventory and live Droplet status, use `infra digitalocean list` and `infra digitalocean status DROPLET_ID`. These commands use DigitalOcean's API and require `curl`, `jq`, and `DIGITALOCEAN_TOKEN`.
 
 ## CPU build demonstration
 

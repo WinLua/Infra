@@ -18,6 +18,11 @@ variable "additional_packages" {
     error_message = "Use simple Ubuntu package names."
   }
 }
+variable "host_proof" {
+  type      = string
+  sensitive = true
+  default   = ""
+}
 variable "name" { type = string }
 variable "image" { type = string }
 variable "size" { type = string }
@@ -42,6 +47,7 @@ resource "digitalocean_droplet" "server" {
   user_data = templatefile("${path.module}/cloud-init.yaml.tftpl", {
     public_key          = data.digitalocean_ssh_key.operator.public_key
     additional_packages = var.additional_packages
+    host_proof          = var.host_proof
   })
   lifecycle {
     prevent_destroy = true
@@ -54,6 +60,19 @@ resource "digitalocean_droplet" "server" {
       error_message = "The selected VPC and host must use the same region."
     }
   }
+}
+variable "project_name" {
+  type    = string
+  default = ""
+}
+data "digitalocean_project" "deployment" {
+  count = var.project_name == "" ? 0 : 1
+  name  = var.project_name
+}
+resource "digitalocean_project_resources" "server" {
+  count     = var.project_name == "" ? 0 : 1
+  project   = data.digitalocean_project.deployment[0].id
+  resources = [digitalocean_droplet.server.urn]
 }
 output "address" { value = digitalocean_droplet.server.ipv4_address }
 output "private_address" { value = digitalocean_droplet.server.ipv4_address_private }

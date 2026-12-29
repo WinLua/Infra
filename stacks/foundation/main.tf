@@ -14,6 +14,17 @@ variable "operator_ipv4" {
     error_message = "Supply a single operator IPv4 address."
   }
 }
+variable "project_name" {
+  type    = string
+  default = ""
+}
+resource "digitalocean_project" "deployment" {
+  count       = var.project_name == "" ? 0 : 1
+  name        = var.project_name
+  description = "WinLua Infra deployment"
+  purpose     = "Other"
+  environment = "Development"
+}
 resource "digitalocean_vpc" "private" {
   name     = var.name
   region   = var.region

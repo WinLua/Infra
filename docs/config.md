@@ -50,6 +50,8 @@ infra render server
 
 The server render reads the applied foundation's network output from `network.lua` in the working directory. Supply a data-only table with `region`, `vpc_uuid`, `tag` and `firewall_id`. Use the actual foundation output values. Keep generated files and state outside source control.
 
+Optionally set `project_name = "WinLua4"` at the top level. The foundation creates that DigitalOcean project and the server stack assigns its Droplet to it. Without this setting, DigitalOcean uses the default project.
+
 Rendering and validation do not create resources. Review the live OpenTofu plan against an initialized backend before applying. See [cloud configuration](cloud.md) for state and credential setup.
 
 Run `lua tests/config.lua` from the Infra checkout to exercise validation without cloud access.

@@ -33,7 +33,7 @@ if [ ! -f "$cache/lua.sha256" ]; then
 fi
 (cd "$cache" && shasum -a 256 -c lua.sha256 >/dev/null)
 case "${1-}" in
-    validate|cloud-plan)
+    validate|cloud-plan|cloud-apply|enroll)
         if ! command -v tofu >/dev/null; then
             dir="$cache/opentofu-1.13.14"
             mkdir -p "$dir"

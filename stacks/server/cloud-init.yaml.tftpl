@@ -1,5 +1,5 @@
 #cloud-config
-${yamlencode({
+${yamlencode(merge({
   disable_root = true
   ssh_pwauth   = false
   users = [{
@@ -10,4 +10,12 @@ ${yamlencode({
   }]
   package_update = true
   packages       = distinct(concat(["ca-certificates", "curl", "git", "build-essential", "libreadline-dev", "unzip"], additional_packages))
-})}
+}, host_proof == "" ? {} : {
+  write_files = [{
+    path        = "/run/winlua-host-proof"
+    owner       = "deploy:deploy"
+    permissions = "0400"
+    defer       = true
+    content     = host_proof
+  }]
+}))}
