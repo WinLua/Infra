@@ -39,6 +39,27 @@ Enrollment reads the address from the applied state and uses cloud-init to tie t
 
 For provider inventory, `infra digitalocean list` lists account Droplets across pages and `infra digitalocean status DROPLET_ID` reports live details for one Droplet. Both use read-only API requests. `infra status HOST` checks the bootstrapped WinLua runtime over SSH.
 
+## RTX 4000 Ada stock watcher
+
+`infra digitalocean watch` reports live stock for an on-demand RTX 4000 Ada at up to US$0.76/hour and shows any existing test worker. Add `--create --state DIRECTORY` to authorize a provisioning check. Run one invocation per scheduled check. On macOS use a LaunchAgent with a 300-second interval.
+
+```sh
+infra digitalocean watch --config ada.lua
+infra digitalocean watch --config ada.lua --create --state /absolute/private/path
+```
+
+Supply `DIGITALOCEAN_TOKEN` from the local secret store. Set `WINLUA_INFRA_LUA_PATH` and `WINLUA_INFRA_LUA_CPATH` to semicolon-separated module paths for the Lua 5.5-compatible Cqueues-N build, its `http1_socket` adapter, pinned lua-http, LPeg, lpeg_patterns, fifo and dkjson. The watcher also accepts the dkjson module bundled with LuaRocks. Keep the TLS CA bundle current and use a Cqueues-N build with TLS support. The client limits request time and response size, verifies the peer name, and runs independent HTTPS requests in batches of up to eight.
+
+The local config is a single Lua table literal. Set `project_id`, `project_name`, `firewall_id`, `tag`, `key_name`, `identity`, `ca_file`, `vpc_id`, and `vpc_region`. The SSH identity path points to the private key and must have a matching `.pub` file. The configured firewall must allow TCP port 22 only from the controller's current public IPv4 address. The configured VPC applies when an offer is in its region. The watcher pins the Droplet's SSH host key using a one-time cloud-init proof.
+
+Only one watcher may own the state directory. Keep its receipts, enrollment proof and host keys private. A missing Droplet is eligible for retry once DigitalOcean records a failed create, completed removal and no existing Ada worker. Other uncertain outcomes retain the receipt. If a process is terminated while holding `.watch-lock`, verify it has exited before removing that lock. Preserve the receipt. An enrolled worker continues billing until its authorized teardown.
+
+### Shared tooling candidates
+
+- A WinLua4 dependency bundle could install Cqueues-N, the lua-http adapter, JSON support and CA configuration together. Today the watcher takes those components from the controller's module paths.
+- Infra's DigitalOcean `status` reads an exact ID. An exact-ID delete command and a readiness wait would complete the standalone API lifecycle. The existing OpenTofu destroy workflow applies to resources in its own state.
+- The watcher guards its fleet with one fixed Droplet-name prefix. A configurable scope would support an isolated lifecycle rehearsal alongside an enrolled worker. A shared process lock and receipt helper would let other WinLua4 tools use the same crash and concurrency safeguards.
+
 These stacks do not yet set up backups, NFS, monitoring, container services, GPU workers or CI. Configure and test restoration before storing important data. Keep disposable workers in a different state with independent expiration and failed-job cleanup.
 
 [Provider resources](https://docs.digitalocean.com/reference/terraform/reference/resources/droplet/) · [Firewall](https://docs.digitalocean.com/reference/terraform/reference/resources/firewall/) · [OpenTofu state](https://opentofu.org/docs/language/state/)

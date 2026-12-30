@@ -18,6 +18,7 @@ infra enroll HOST --state NAME [--identity FILE] [--platform PLATFORM]
 infra cloud-plan server --state NAME --out FILE [--destroy]
 infra cloud-apply server --state NAME --plan FILE
 infra digitalocean list | infra digitalocean status DROPLET_ID
+infra digitalocean watch --config FILE [--create --state DIRECTORY]
 infra prepare | validate | render foundation|server | cloud-plan foundation|server
 Run from a project directory. Use verified OpenSSH aliases or inventory.lua.]]
 local function execute(command)

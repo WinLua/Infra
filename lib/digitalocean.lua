@@ -19,6 +19,7 @@ local fields = [[ [.id, .name, .status, .region.slug, .size_slug,
 function M.run(args)
     shell.posix()
     local action = args[2]
+    if action == "watch" then return require("lib.digitalocean_watch").run(args) end
     assert((action == "list" and #args == 2)
         or (action == "status" and #args == 3 and args[3]:match("^%d+$")),
         "Usage: infra digitalocean list | infra digitalocean status DROPLET_ID")
